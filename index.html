@@ -25,7 +25,7 @@ button:disabled{opacity:.4;cursor:default}button:focus-visible,input:focus-visib
 .logo{text-align:center;font-weight:700;color:#0b4f8a;font-size:13px}.logo b{display:inline-flex;width:46px;height:46px;border-radius:50%;background:#0b5ea8;color:#fff;align-items:center;justify-content:center;font-size:26px;border:4px solid #2e9e3e}
 .tt{text-align:center}.tt div:first-child{font-size:24px;font-weight:700}.tt div:last-child{font-size:30px;font-weight:700}
 .rt{text-align:right;font-size:12px}.rt strong{color:#3c3c9c;font-size:20px;font-style:italic}
-.meta{display:flex;justify-content:space-between;font-weight:700;margin:60px 40px 14px}
+
 table{width:100%;border-collapse:collapse}th,td{padding:2px 3px;text-align:left}th{border-bottom:1px solid #000}
 td{border-right:1px solid #999}td:last-child{border-right:0}tbody tr:nth-child(odd){background:var(--zebra)}
 .n{text-align:right}.box{border:1px solid #000}.nm{text-align:center;font-weight:700;padding:4px 0 22px}
@@ -33,6 +33,11 @@ td{border-right:1px solid #999}td:last-child{border-right:0}tbody tr:nth-child(o
 .req{text-align:center;margin:20px 0 10px;font-weight:700}.req span{border:1px solid #000;padding:0 2px}
 .dec{border:1px solid #000;text-align:center;font-weight:700;padding:8px}
 .sig{font-weight:700;margin:22px 20px 0;line-height:2.6}
+.dt{font-weight:400;color:#000;font-size:12px;text-align:left;margin-top:6px}
+.meta{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin:10px 4px 6px}.pl{display:flex;align-items:center;gap:10px}
+.inf{border:1px solid #000;margin-bottom:0}.inf td,.inf th{border:1px solid #000;padding:3px 6px}.inf .c th,.inf .c td{text-align:center}.inf .b td{font-weight:700}
+.bx{display:inline-block;min-width:150px;border:1px solid #000;padding:2px 4px;vertical-align:middle}
+.it{border:1px solid #000;border-top:0}.sig{line-height:2.4;margin:18px 10px 0}
 [contenteditable]:hover{outline:1px dashed #0b5ea8}
 @media print{body{background:#fff}.ctl{display:none}.wrap{padding:0}.sheet{width:auto;min-height:0;padding:0}tbody tr:nth-child(odd){-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
@@ -46,7 +51,7 @@ td{border-right:1px solid #999}td:last-child{border-right:0}tbody tr:nth-child(o
 <button id="go" disabled>Gerar romaneio</button>
 <button id="pr" type="button">Imprimir</button>
 <button id="ins" type="button" hidden>Instalar aplicativo</button>
-<p class="msg" id="msg">Selecione um ou mais arquivos TSV. Itens iguais são somados em uma única linha. Descrição e pallet podem ser preenchidos clicando na folha.</p>
+<p class="msg" id="msg">Selecione um ou mais arquivos TSV. Itens iguais são somados em uma única linha. A descrição vem da coluna Referência; descrição e pallet podem ser ajustados clicando na folha.</p>
 </section>
 <div class="wrap"><div class="sheet" id="sh"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js"></script>
@@ -61,33 +66,35 @@ $('f').onchange=async e=>{
  const map=new Map();reqs=[];let bad=[];
  for(const f of e.target.files){
   const ln=(await readTxt(f)).split(/\r?\n/).filter(l=>l.trim()),h=ln[0].split('\t').map(s=>s.trim());
-  const c=n=>h.indexOf(n),iI=c('Item'),iU=c('UDM'),iS=c('Qtd. Solicitada'),iT=c('Quantidade da Transação'),iN=c('Número');
+  const c=n=>h.indexOf(n),iI=c('Item'),iU=c('UDM'),iS=c('Qtd. Solicitada'),iT=c('Quantidade da Transação'),iN=c('Número'),iR=c('Referência');
   if(iI<0){bad.push(f.name);continue}
   for(const l of ln.slice(1)){const p=l.split('\t'),it=(p[iI]||'').trim();if(!it)continue;
-   const u=(p[iU]||'').trim(),k=it+'|'+u,r=map.get(k)||{it,u,res:0,sep:0,d:'',pl:''};
+   const u=(p[iU]||'').trim(),k=it+'|'+u,r=map.get(k)||{it,u,res:0,sep:0,d:'',pl:''},rf=iR>=0?(p[iR]||'').trim():'';if(rf&&!r.d.split(' / ').includes(rf))r.d=r.d?r.d+' / '+rf:rf;
    r.res+=num(p[iS]);r.sep+=num(iT>=0?p[iT]:p[iS]);map.set(k,r);
    const n=(p[iN]||'').trim();if(n&&!reqs.includes(n))reqs.push(n)}
  }
- rows=[...map.values()];$('go').disabled=!rows.length;
+ rows=[...map.values()];cd=null;$('go').disabled=!rows.length;
  $('msg').textContent=rows.length?`${e.target.files.length} arquivo(s) lidos, ${rows.length} item(ns) após juntar repetidos.`+(bad.length?` Ignorados (sem coluna Item): ${bad.join(', ')}.`:''):'Nenhum item encontrado. Confira se o arquivo é o TSV de requisição.';
  draw('—')};
-$('go').onclick=()=>{const n=+$('nx').value||getN();draw(n);setN(n+1);$('nx').value=n+1;$('msg').textContent=`Carga ${n} gerada. Clique em Imprimir para imprimir ou salvar em PDF.`};
+$('go').onclick=()=>{const n=+$('nx').value||getN();cd=new Date();draw(n);setN(n+1);$('nx').value=n+1;$('msg').textContent=`Carga ${n} gerada. Clique em Imprimir para imprimir ou salvar em PDF.`};
 const f2=v=>v.toFixed(2),esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
-function draw(n){const d=new Date(),dt=d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
- const tr=rows.reduce((a,r)=>a+r.res,0),ts=rows.reduce((a,r)=>a+r.sep,0);
- $('sh').innerHTML=`<div class="hd"><div class="logo"><b>W</b><br>WHEATON BRASIL<div style="font-weight:400;color:#000;font-size:12px;text-align:left;margin-top:6px">${dt}</div></div>
+let cd=null;
+function draw(n){const d=cd||new Date(),dt=d.toLocaleDateString('pt-BR')+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ const tr=rows.reduce((a,r)=>a+r.res,0),ts=rows.reduce((a,r)=>a+r.sep,0),L='_'.repeat(30);
+ $('sh').innerHTML=`<div class="hd"><div class="logo"><b>W</b><br>WHEATON BRASIL<div class="dt">${dt}</div></div>
  <div class="tt"><div>Romaneio de Carga</div><div>Carga loja: ${esc(n)}</div></div>
  <div class="rt"><strong>ALCIS</strong><br>RLS125<br>Versão: V6.0 WEB<br>Página: 1 de 1</div></div>
- <div class="meta"><span>Zona de Entrega:</span><span>000000000</span><span>DESTINATARIO</span></div>
- <div style="display:flex;align-items:center;gap:16px;font-weight:700;margin:0 0 4px 140px"><span>PALETE: ${esc($('dc').value)}</span><svg id="bc"></svg></div>
- <div class="box"><div class="nm">Nome: LOJA WHEATON BRASIL VIDROS</div>
- <table><thead><tr><th>Produto</th><th>Descrição</th><th class="n">Pallet</th><th class="n">Qtd RES</th><th class="n">Qtd SEP</th><th>UDM</th></tr></thead><tbody>
+ <div class="meta"><span>Zona de Entrega: 000000000</span><span>DESTINATARIO</span><span class="pl">PALETE: ${esc($('dc').value)}<svg id="bc"></svg></span></div>
+ <table class="inf"><tr><td colspan="2"><b>Nome: LOJA WHEATON BRASIL VIDROS</b></td><td colspan="3"><b>N° Coleta:</b> <span class="bx" contenteditable></span> <b>Data:</b> <span class="bx" contenteditable></span></td></tr>
+ <tr class="c"><th>Cliente</th><th>Pedido</th><th>Itens</th><th>Cubagem (L)</th><th>Peso Kg</th></tr>
+ <tr class="c b"><td>WHT</td><td>${esc(reqs.join(', '))}</td><td>${rows.length}</td><td>${esc($('m3').value)}</td><td>${esc($('ps').value)}</td></tr></table>
+ <table class="it"><thead><tr><th>Produto</th><th>Descrição</th><th class="n">Pallet</th><th class="n">Qtd RES</th><th class="n">Qtd SEP</th><th>UDM</th></tr></thead><tbody>
  ${rows.map((r,i)=>`<tr><td>${esc(r.it)}</td><td contenteditable data-i="${i}" data-k="d">${esc(r.d)}</td><td class="n" contenteditable data-i="${i}" data-k="pl">${esc(r.pl)}</td><td class="n">${f2(r.res)}</td><td class="n">${f2(r.sep)}</td><td>${esc(r.u.toUpperCase())}</td></tr>`).join('')}
- </tbody></table></div>
+ </tbody></table>
  <div class="tot"><span>Totais da Carga==&gt; PESO: ${esc($('ps').value)}</span><span>M3: ${esc($('m3').value)}</span><span>QTD RES: ${f2(tr)}</span><span>QTD SEP: ${f2(ts)}</span></div>
- <div class="req"><span>REQUISIÇÃO:</span> ${esc(reqs.join(', '))}</div>
+ <div class="req"><span>REQUISIÇÃO: ${esc(reqs.join(', '))}</span></div>
  <div class="dec">DECLARO TER RECEBIDO AS MERCADORIAS CONTIDAS NESTE ROMANEIO, EM PERFEITAS CONDIÇÕES,<br>SENDO RESPONSÁVEL PELA QUANTIDADE E ESTADO DE CONSERVAÇÃO ATÉ A ENTREGA.</div>
- <div class="sig">CONFERENTE: ______________________________ DATA EXP: ___/___/_____ DRT:__________<br>SEPARADOR: ______________________________ DATA SEP: ___/___/_____ DRT:__________<br>LOCALIZAÇÃO PICKING:_____________________________________________________</div>`;
+ <div class="sig">CONFERENTE: ${L} DATA EXP: ___/___/_____ DRT:_________<br>SEPARADOR: ${L} DATA SEP: ___/___/_____ DRT:_________<br>LOCALIZAÇÃO PICKING:${L}${L}<br>QTDE. NFS: (&nbsp;&nbsp;&nbsp;&nbsp;) N° NFS:${L}${L}<br>${L}${L}${L}</div>`;
  try{if($('dc').value.trim())JsBarcode('#bc',$('dc').value.trim(),{format:'CODE128',height:40,width:2,fontSize:12,margin:0,background:'#fff'})}catch(e){}
  $('sh').querySelectorAll('[contenteditable]').forEach(c=>c.oninput=()=>rows[c.dataset.i][c.dataset.k]=c.textContent)}
 ['dc','ps','m3'].forEach(i=>$(i).oninput=()=>{const t=$('sh').querySelector('.tt div:last-child');draw(t?t.textContent.replace('Carga loja: ',''):'—')});
